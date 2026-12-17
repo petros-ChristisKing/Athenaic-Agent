@@ -23,8 +23,8 @@ export function useQuery<T>(load: () => Promise<T>, deps: unknown[] = []) {
   return { data: current?.data ?? null, error: current?.error ?? null, loading: !current };
 }
 
-/** Throws the Supabase error if there is one, otherwise returns the rows. */
-export function rows<T>(res: { data: T[] | null; error: { message: string } | null }): T[] {
+/** Throws the Supabase error if there is one, otherwise returns the rows as T. */
+export function rows<T>(res: { data: unknown; error: { message: string } | null }): T[] {
   if (res.error) throw new Error(res.error.message);
-  return res.data ?? [];
+  return (res.data ?? []) as T[];
 }

@@ -4,7 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { supabase } from "@/lib/supabase";
 import { rows, useQuery } from "@/lib/use-query";
-import { usd, when } from "@/lib/format";
+import { day, usd, when } from "@/lib/format";
 import { Card, ErrorNote, Loading, Tag, Title } from "@/components/ui";
 
 type Event = { id: number; at: string; actor: string; type: string; payload: Record<string, unknown>; redacted: boolean };
@@ -30,10 +30,13 @@ function stepLabel(e: Event): { text: string; tone: "ok" | "warn" | "bad" | "blu
   const p = e.payload ?? {};
   switch (e.type) {
     case "reply_check":
+      return p.ok === false
+        ? { text: `Spirit blocked the draft and asked for a rewrite: ${p.problem ?? "rule broken"}`, tone: "warn" }
+        : { text: `Spirit check passed${p.unchecked ? " (code check only)" : ""}`, tone: "ok" };
     case "reply_check_after_rewrite":
       return p.ok === false
-        ? { text: `Spirit blocked the draft: ${p.problem ?? "rule broken"}`, tone: "warn" }
-        : { text: `Spirit check passed${p.unchecked ? " (code check only)" : ""}`, tone: "ok" };
+        ? { text: `Rewrite blocked too, so the visitor got the safe fallback: ${p.problem ?? "rule broken"}`, tone: "bad" }
+        : { text: "Rewrite passed Spirit's check", tone: "ok" };
     case "fit_check": {
       const r = (p.result ?? {}) as Record<string, unknown>;
       return {
@@ -50,7 +53,7 @@ function stepLabel(e: Event): { text: string; tone: "ok" | "warn" | "bad" | "blu
     case "booking_cap_reached":
       return { text: "Daily booking limit reached", tone: "warn" };
     case "enquiry_saved":
-      return { text: `Enquiry saved for Petros, reply due ${p.reply_due ?? "-"}`, tone: "blue" };
+      return { text: `Enquiry saved for Petros, reply due ${day(p.reply_due as string)}`, tone: "blue" };
     case "model_failed":
       return { text: `Model call failed: ${String(p.message ?? "").slice(0, 140)}`, tone: "bad" };
     case "message_limit":

@@ -18,7 +18,7 @@ type State = "loading" | "signed_out" | "not_admin" | "ready";
 /** Sign-in gate plus the page frame. Data is protected in the database; this only decides what to show. */
 export default function Shell({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null | undefined>(undefined); // undefined = not checked yet
-  const [admin, setAdmin] = useState<{ userId: string; ok: boolean } | null>(null);
+  const [admin, setAdmin] = useState<{ userId: string; ok: boolean; error?: string } | null>(null);
   const path = usePathname();
 
   useEffect(() => {
@@ -30,7 +30,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const userId = session?.user.id;
   useEffect(() => {
     if (!userId) return;
-    supabase.rpc("is_admin").then(({ data }) => setAdmin({ userId, ok: data === true }));
+    supabase.rpc("is_admin").then(({ data, error }) => setAdmin({ userId, ok: data === true, error: error?.message }));
   }, [userId]);
 
   const state: State = session === undefined
@@ -48,7 +48,11 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   if (state === "not_admin") {
     return (
       <Centered>
-        <p className="text-sm">This account doesn&apos;t have access to the dashboard.</p>
+        <p className="text-sm">
+          {admin?.error
+            ? `Couldn't check access: ${admin.error}`
+            : "This account doesn't have access to the dashboard."}
+        </p>
         <button onClick={() => supabase.auth.signOut()} className="mt-4 font-mono text-xs uppercase text-blue">
           Sign out
         </button>
@@ -66,8 +70,10 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           </div>
           <nav className="flex flex-1 flex-wrap gap-1">
             {NAV.map((n) => {
-              const active = n.href === "/" ? path === "/" : path.startsWith(n.href) ||
-                (n.href === "/conversations/" && path.startsWith("/conversation/"));
+              const here = path.endsWith("/") ? path : path + "/";
+              const active = n.href === "/"
+                ? here === "/"
+                : here.startsWith(n.href) || (n.href === "/conversations/" && here.startsWith("/conversation/"));
               return (
                 <Link
                   key={n.href}
@@ -118,17 +124,21 @@ function SignIn() {
       <form onSubmit={submit} className="w-full max-w-sm border border-line bg-panel p-6 text-left">
         <div className="font-mono text-xs uppercase tracking-widest text-blue">Athenaic Agent</div>
         <h1 className="mt-1 mb-6 text-xl font-semibold">Admin sign in</h1>
-        <label className="block font-mono text-xs uppercase text-muted">Email</label>
+        <label htmlFor="email" className="block font-mono text-xs uppercase text-muted">Email</label>
         <input
+          id="email"
           type="email"
+          autoComplete="email"
           required
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           className="mt-1 mb-4 w-full border border-line bg-ink px-3 py-2 text-sm outline-none focus:border-blue"
         />
-        <label className="block font-mono text-xs uppercase text-muted">Password</label>
+        <label htmlFor="password" className="block font-mono text-xs uppercase text-muted">Password</label>
         <input
+          id="password"
           type="password"
+          autoComplete="current-password"
           required
           value={password}
           onChange={(e) => setPassword(e.target.value)}

@@ -46,7 +46,7 @@ const STATUS: Record<string, "ok" | "blue" | "warn" | "muted"> = {
 export default function Enquiries() {
   const [tests, setTests] = useState(false);
   const { data, error, loading } = useQuery(() => load(tests), [tests]);
-  const today = athensDate(new Date().toISOString());
+  const today = athensDate();
 
   return (
     <>
