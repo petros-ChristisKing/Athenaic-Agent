@@ -20,6 +20,18 @@ Every step is written to an append-only record (`events`). A database trigger bl
 4. **Check:** the reply passes a code check (no money figures) and a second model check against the rules. A reply that fails gets one rewrite. If the rewrite also fails, the visitor gets a plain, true fallback.
 5. **Record:** every message, tool call, check and cost goes to the record. Failures email Petros, at most once an hour.
 
+## Admin dashboard
+
+`dashboard/` is a read-only admin dashboard for the agent (Next.js, static export, hosted on Cloudflare):
+
+- **Overview:** conversations, enquiries waiting for a reply, booked calls, monthly spend, replies Spirit blocked, and model failures
+- **Conversations:** every conversation with search, outcome tags, and a full replay of each one, showing the messages plus every step between them (rule checks, fit checks, calendar reads, bookings)
+- **Enquiries:** leads and booked calls, with overdue replies highlighted
+- **Costs:** spend per day and per purpose, plus how much input was read from cache
+- **Rules & knowledge:** the active Spirit rules and the approved documents the agent answers from
+
+It signs in with Supabase Auth and reads the database straight from the browser. Access is enforced in Postgres, not in the app: row-level security lets only users listed in `admins` read, read-only, and the private schedule token stays hidden even from admins.
+
 ## Repo layout
 
 ```
@@ -38,7 +50,8 @@ supabase/
     health/index.ts     Daily scheduled job: model health check and reply-due reminders
     deno.json           Format and lint settings
   migrations/           Database schema: tables, row-level security, append-only record,
-                        24-month data retention, test helper
+                        24-month data retention, test helper, dashboard access
+dashboard/              Admin dashboard (Next.js)
 ```
 
 ## Stack
@@ -55,11 +68,13 @@ cd supabase/functions
 deno fmt --check && deno lint && deno check agent/index.ts health/index.ts
 ```
 
+Dashboard: `cd dashboard && npm ci && npm run lint && npm run build`
+
 The same checks run on every push (`.github/workflows/check.yml`).
 
 ## Notes
 
 - Keys are never in the code. They're read from Supabase secrets: `ANTHROPIC_API_KEY`, `CALCOM_API_KEY`, `RESEND_API_KEY`.
-- All tables have row-level security turned on with no public policies. Only the functions, using the server key, can read or write.
+- All tables have row-level security turned on. The functions read and write with the server key. Dashboard admins can only read, and nobody else can do either.
 - The rules, approved knowledge and conversation records live in the database and aren't part of this repo.
 - Tested before launch with 39 test cases covering answer quality, the booking rules and attempts to break the rules. Test messages use a separate `test` channel, so they never book or send anything for real.
